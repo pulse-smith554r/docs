@@ -196,39 +196,71 @@ utilized within a query, or limiting the depth of the backtracking algorithm.
 
 ## Table of Contents
 
-- [logic/v1beta/params.proto](#logic/v1beta/params.proto)
-  - [Interpreter](#logic.v1beta.Interpreter)
-  - [Limits](#logic.v1beta.Limits)
-  - [Params](#logic.v1beta.Params)
+- [logic/v1beta2/params.proto](#logic/v1beta2/params.proto)
+  - [Filter](#logic.v1beta2.Filter)
+  - [GasPolicy](#logic.v1beta2.GasPolicy)
+  - [Interpreter](#logic.v1beta2.Interpreter)
+  - [Limits](#logic.v1beta2.Limits)
+  - [Params](#logic.v1beta2.Params)
+  - [PredicateCost](#logic.v1beta2.PredicateCost)
   
-- [logic/v1beta/genesis.proto](#logic/v1beta/genesis.proto)
-  - [GenesisState](#logic.v1beta.GenesisState)
+- [logic/v1beta2/genesis.proto](#logic/v1beta2/genesis.proto)
+  - [GenesisState](#logic.v1beta2.GenesisState)
   
-- [logic/v1beta/types.proto](#logic/v1beta/types.proto)
-  - [Answer](#logic.v1beta.Answer)
-  - [Result](#logic.v1beta.Result)
-  - [Substitution](#logic.v1beta.Substitution)
-  - [Term](#logic.v1beta.Term)
+- [logic/v1beta2/types.proto](#logic/v1beta2/types.proto)
+  - [Answer](#logic.v1beta2.Answer)
+  - [Result](#logic.v1beta2.Result)
+  - [Substitution](#logic.v1beta2.Substitution)
+  - [Term](#logic.v1beta2.Term)
   
-- [logic/v1beta/query.proto](#logic/v1beta/query.proto)
-  - [QueryServiceAskRequest](#logic.v1beta.QueryServiceAskRequest)
-  - [QueryServiceAskResponse](#logic.v1beta.QueryServiceAskResponse)
-  - [QueryServiceParamsRequest](#logic.v1beta.QueryServiceParamsRequest)
-  - [QueryServiceParamsResponse](#logic.v1beta.QueryServiceParamsResponse)
+- [logic/v1beta2/query.proto](#logic/v1beta2/query.proto)
+  - [QueryServiceAskRequest](#logic.v1beta2.QueryServiceAskRequest)
+  - [QueryServiceAskResponse](#logic.v1beta2.QueryServiceAskResponse)
+  - [QueryServiceParamsRequest](#logic.v1beta2.QueryServiceParamsRequest)
+  - [QueryServiceParamsResponse](#logic.v1beta2.QueryServiceParamsResponse)
   
-  - [QueryService](#logic.v1beta.QueryService)
+  - [QueryService](#logic.v1beta2.QueryService)
   
-- [logic/v1beta/tx.proto](#logic/v1beta/tx.proto)
-  - [MsgService](#logic.v1beta.MsgService)
+- [logic/v1beta2/tx.proto](#logic/v1beta2/tx.proto)
+  - [MsgUpdateParams](#logic.v1beta2.MsgUpdateParams)
+  - [MsgUpdateParamsResponse](#logic.v1beta2.MsgUpdateParamsResponse)
+  
+  - [MsgService](#logic.v1beta2.MsgService)
   
 - [Scalar Value Types](#scalar-value-types)
 
-<a name="logic/v1beta/params.proto"></a>
+<a name="logic/v1beta2/params.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## logic/v1beta/params.proto
+## logic/v1beta2/params.proto
 
-<a name="logic.v1beta.Interpreter"></a>
+<a name="logic.v1beta2.Filter"></a>
+
+### Filter
+
+Filter defines the parameters for filtering the set of strings which can designate anything.
+The filter is used to whitelist or blacklist strings.
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `whitelist` | [string](#string) | repeated | whitelist specifies a list of strings that are allowed. If this field is not specified, all strings (in the context of the filter) are allowed. |
+| `blacklist` | [string](#string) | repeated | blacklist specifies a list of strings that are excluded from the set of allowed strings. If a string is included in both whitelist and blacklist, it will be excluded. This means that blacklisted strings prevails over whitelisted ones. If this field is not specified, no strings are excluded. |
+
+<a name="logic.v1beta2.GasPolicy"></a>
+
+### GasPolicy
+
+GasPolicy defines the policy for calculating predicate invocation costs and the resulting gas consumption.
+The gas policy is defined as a list of predicates and their associated unit costs, a default unit cost for predicates
+if not specified in the list, and a weighting factor that is applied to the unit cost of each predicate to yield.
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `weighting_factor` | [string](#string) |  | WeightingFactor is the factor that is applied to the unit cost of each predicate to yield the gas value. If not provided or set to 0, the value is set to 1. |
+| `default_predicate_cost` | [string](#string) |  | DefaultPredicateCost is the default unit cost of a predicate when not specified in the PredicateCosts list. If not provided or set to 0, the value is set to 1. |
+| `predicate_costs` | [PredicateCost](#logic.v1beta2.PredicateCost) | repeated | PredicateCosts is the list of predicates and their associated unit costs. |
+
+<a name="logic.v1beta2.Interpreter"></a>
 
 ### Interpreter
 
@@ -236,10 +268,11 @@ Interpreter defines the various parameters for the interpreter.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `registered_predicates` | [string](#string) | repeated | registered_predicates specifies the list of registered predicates/operators, in the form of: `<predicate_name>/<arity>`. For instance: `findall/3`. If not specified, the default set of predicates/operators will be registered. |
+| `predicates_filter` | [Filter](#logic.v1beta2.Filter) |  | predicates_filter specifies the filter for the predicates that are allowed to be used by the interpreter. The filter is used to whitelist or blacklist predicates represented as `<predicate_name>/[<arity>]`, for example: `findall/3`, or `call`. If a predicate name without arity is included in the filter, then all predicates with that name will be considered regardless of arity. For example, if `call` is included in the filter, then all predicates `call/1`, `call/2`, `call/3`... will be allowed. |
 | `bootstrap` | [string](#string) |  | bootstrap specifies the initial program to run when booting the logic interpreter. If not specified, the default boot sequence will be executed. |
+| `virtual_files_filter` | [Filter](#logic.v1beta2.Filter) |  | virtual_files_filter specifies the filter for the virtual files that are allowed to be used by the interpreter. The filter is used to whitelist or blacklist virtual files represented as URI, for example: `file:///path/to/file`, `cosmwasm:cw-storage:okp4...?query=foo` The filter is applied to the components of the URI, for example: `file:///path/to/file` -> `file`, `/path/to/file` `cosmwasm:cw-storage:okp4...?query=foo` -> `cosmwasm`, `cw-storage`, `okp4...`, `query=foo` If a component is included in the filter, then all components with that name will be considered, starting from the beginning of the URI. For example, if `file` is included in the filter, then all URIs that start with `file` will be allowed, regardless of the rest of the components. But `file2` will not be allowed. If the component is not included in the filter, then the component is ignored and the next component is considered. |
 
-<a name="logic.v1beta.Limits"></a>
+<a name="logic.v1beta2.Limits"></a>
 
 ### Limits
 
@@ -250,8 +283,9 @@ Limits defines the limits of the logic module.
 | `max_gas` | [string](#string) |  | max_gas specifies the maximum amount of computing power, measured in "gas," that is allowed to be consumed when executing a request by the interpreter. The interpreter calculates the gas consumption based on the number and type of operations that are executed, as well as, in some cases, the complexity of the processed data. nil value remove max gas limitation. |
 | `max_size` | [string](#string) |  | max_size specifies the maximum size, in bytes, that is accepted for a program. nil value remove size limitation. |
 | `max_result_count` | [string](#string) |  | max_result_count specifies the maximum number of results that can be requested for a query. nil value remove max result count limitation. |
+| `max_user_output_size` | [string](#string) |  | max_user_output_size specifies the maximum number of bytes to keep in the user output. If the user output exceeds this size, the interpreter will overwrite the oldest bytes with the new ones to keep the size constant. nil value or 0 value means that no user output is used at all. |
 
-<a name="logic.v1beta.Params"></a>
+<a name="logic.v1beta2.Params"></a>
 
 ### Params
 
@@ -259,8 +293,20 @@ Params defines all the configuration parameters of the "logic" module.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `interpreter` | [Interpreter](#logic.v1beta.Interpreter) |  | Interpreter specifies the parameter for the logic interpreter. |
-| `limits` | [Limits](#logic.v1beta.Limits) |  | Limits defines the limits of the logic module. The limits are used to prevent the interpreter from running for too long. If the interpreter runs for too long, the execution will be aborted. |
+| `interpreter` | [Interpreter](#logic.v1beta2.Interpreter) |  | Interpreter specifies the parameter for the logic interpreter. |
+| `limits` | [Limits](#logic.v1beta2.Limits) |  | Limits defines the limits of the logic module. The limits are used to prevent the interpreter from running for too long. If the interpreter runs for too long, the execution will be aborted. |
+| `gas_policy` | [GasPolicy](#logic.v1beta2.GasPolicy) |  | GasPolicy defines the parameters for calculating predicate invocation costs. |
+
+<a name="logic.v1beta2.PredicateCost"></a>
+
+### PredicateCost
+
+PredicateCost defines the unit cost of a predicate during its invocation by the interpreter.
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `predicate` | [string](#string) |  | Predicate is the name of the predicate, optionally followed by its arity (e.g. "findall/3"). If no arity is specified, the unit cost is applied to all predicates with the same name. |
+| `cost` | [string](#string) |  | Cost is the unit cost of the predicate. |
 
  [//]: # (end messages)
 
@@ -270,12 +316,12 @@ Params defines all the configuration parameters of the "logic" module.
 
  [//]: # (end services)
 
-<a name="logic/v1beta/genesis.proto"></a>
+<a name="logic/v1beta2/genesis.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## logic/v1beta/genesis.proto
+## logic/v1beta2/genesis.proto
 
-<a name="logic.v1beta.GenesisState"></a>
+<a name="logic.v1beta2.GenesisState"></a>
 
 ### GenesisState
 
@@ -283,7 +329,7 @@ GenesisState defines the logic module's genesis state.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `params` | [Params](#logic.v1beta.Params) |  | The state parameters for the logic module. |
+| `params` | [Params](#logic.v1beta2.Params) |  | The state parameters for the logic module. |
 
  [//]: # (end messages)
 
@@ -293,12 +339,12 @@ GenesisState defines the logic module's genesis state.
 
  [//]: # (end services)
 
-<a name="logic/v1beta/types.proto"></a>
+<a name="logic/v1beta2/types.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## logic/v1beta/types.proto
+## logic/v1beta2/types.proto
 
-<a name="logic.v1beta.Answer"></a>
+<a name="logic.v1beta2.Answer"></a>
 
 ### Answer
 
@@ -309,9 +355,9 @@ Answer represents the answer to a logic query.
 | `success` | [bool](#bool) |  | result is the result of the query. |
 | `has_more` | [bool](#bool) |  | has_more specifies if there are more solutions than the ones returned. |
 | `variables` | [string](#string) | repeated | variables represent all the variables in the query. |
-| `results` | [Result](#logic.v1beta.Result) | repeated | results represent all the results of the query. |
+| `results` | [Result](#logic.v1beta2.Result) | repeated | results represent all the results of the query. |
 
-<a name="logic.v1beta.Result"></a>
+<a name="logic.v1beta2.Result"></a>
 
 ### Result
 
@@ -319,9 +365,9 @@ Result represents the result of a query.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `substitutions` | [Substitution](#logic.v1beta.Substitution) | repeated | substitutions represent all the substitutions made to the variables in the query to obtain the answer. |
+| `substitutions` | [Substitution](#logic.v1beta2.Substitution) | repeated | substitutions represent all the substitutions made to the variables in the query to obtain the answer. |
 
-<a name="logic.v1beta.Substitution"></a>
+<a name="logic.v1beta2.Substitution"></a>
 
 ### Substitution
 
@@ -330,9 +376,9 @@ Substitution represents a substitution made to the variables in the query to obt
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | `variable` | [string](#string) |  | variable is the name of the variable. |
-| `term` | [Term](#logic.v1beta.Term) |  | term is the term that the variable is substituted with. |
+| `term` | [Term](#logic.v1beta2.Term) |  | term is the term that the variable is substituted with. |
 
-<a name="logic.v1beta.Term"></a>
+<a name="logic.v1beta2.Term"></a>
 
 ### Term
 
@@ -341,7 +387,7 @@ Term is the representation of a piece of data and can be a constant, a variable,
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | `name` | [string](#string) |  | name is the name of the term. |
-| `arguments` | [Term](#logic.v1beta.Term) | repeated | arguments are the arguments of the term, which can be constants, variables, or atoms. |
+| `arguments` | [Term](#logic.v1beta2.Term) | repeated | arguments are the arguments of the term, which can be constants, variables, or atoms. |
 
  [//]: # (end messages)
 
@@ -351,12 +397,12 @@ Term is the representation of a piece of data and can be a constant, a variable,
 
  [//]: # (end services)
 
-<a name="logic/v1beta/query.proto"></a>
+<a name="logic/v1beta2/query.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## logic/v1beta/query.proto
+## logic/v1beta2/query.proto
 
-<a name="logic.v1beta.QueryServiceAskRequest"></a>
+<a name="logic.v1beta2.QueryServiceAskRequest"></a>
 
 ### QueryServiceAskRequest
 
@@ -367,7 +413,7 @@ QueryServiceAskRequest is request type for the QueryService/Ask RPC method.
 | `program` | [string](#string) |  | program is the logic program to be queried. |
 | `query` | [string](#string) |  | query is the query string to be executed. |
 
-<a name="logic.v1beta.QueryServiceAskResponse"></a>
+<a name="logic.v1beta2.QueryServiceAskResponse"></a>
 
 ### QueryServiceAskResponse
 
@@ -377,15 +423,16 @@ QueryServiceAskResponse is response type for the QueryService/Ask RPC method.
 | ----- | ---- | ----- | ----------- |
 | `height` | [uint64](#uint64) |  | height is the block height at which the query was executed. |
 | `gas_used` | [uint64](#uint64) |  | gas_used is the amount of gas used to execute the query. |
-| `answer` | [Answer](#logic.v1beta.Answer) |  | answer is the answer to the query. |
+| `answer` | [Answer](#logic.v1beta2.Answer) |  | answer is the answer to the query. |
+| `user_output` | [string](#string) |  | user_output is the output of the query execution, if any. the length of the output is limited by the max_query_output_size parameter. |
 
-<a name="logic.v1beta.QueryServiceParamsRequest"></a>
+<a name="logic.v1beta2.QueryServiceParamsRequest"></a>
 
 ### QueryServiceParamsRequest
 
 QueryServiceParamsRequest is request type for the QueryService/Params RPC method.
 
-<a name="logic.v1beta.QueryServiceParamsResponse"></a>
+<a name="logic.v1beta2.QueryServiceParamsResponse"></a>
 
 ### QueryServiceParamsResponse
 
@@ -393,7 +440,7 @@ QueryServiceParamsResponse is response type for the QueryService/Params RPC meth
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `params` | [Params](#logic.v1beta.Params) |  | params holds all the parameters of this module. |
+| `params` | [Params](#logic.v1beta2.Params) |  | params holds all the parameters of this module. |
 
  [//]: # (end messages)
 
@@ -401,7 +448,7 @@ QueryServiceParamsResponse is response type for the QueryService/Params RPC meth
 
  [//]: # (end HasExtensions)
 
-<a name="logic.v1beta.QueryService"></a>
+<a name="logic.v1beta2.QueryService"></a>
 
 ### QueryService
 
@@ -409,15 +456,33 @@ QueryService defines the gRPC querier service.
 
 | Method Name | Request Type | Response Type | Description | HTTP Verb | Endpoint |
 | ----------- | ------------ | ------------- | ------------| ------- | -------- |
-| `Params` | [QueryServiceParamsRequest](#logic.v1beta.QueryServiceParamsRequest) | [QueryServiceParamsResponse](#logic.v1beta.QueryServiceParamsResponse) | Params queries all parameters for the logic module. | GET|/okp4/okp4d/logic/params|
-| `Ask` | [QueryServiceAskRequest](#logic.v1beta.QueryServiceAskRequest) | [QueryServiceAskResponse](#logic.v1beta.QueryServiceAskResponse) | Ask executes a logic query and returns the solutions found. Since the query is without any side-effect, the query is not executed in the context of a transaction and no fee is charged for this, but the execution is constrained by the current limits configured in the module. | GET|/okp4/okp4d/logic/ask|
+| `Params` | [QueryServiceParamsRequest](#logic.v1beta2.QueryServiceParamsRequest) | [QueryServiceParamsResponse](#logic.v1beta2.QueryServiceParamsResponse) | Params queries all parameters for the logic module. | GET|/okp4/okp4d/logic/params|
+| `Ask` | [QueryServiceAskRequest](#logic.v1beta2.QueryServiceAskRequest) | [QueryServiceAskResponse](#logic.v1beta2.QueryServiceAskResponse) | Ask executes a logic query and returns the solutions found. Since the query is without any side-effect, the query is not executed in the context of a transaction and no fee is charged for this, but the execution is constrained by the current limits configured in the module. | GET|/okp4/okp4d/logic/ask|
 
  [//]: # (end services)
 
-<a name="logic/v1beta/tx.proto"></a>
+<a name="logic/v1beta2/tx.proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## logic/v1beta/tx.proto
+## logic/v1beta2/tx.proto
+
+<a name="logic.v1beta2.MsgUpdateParams"></a>
+
+### MsgUpdateParams
+
+MsgUpdateParams defines a Msg for updating the x/logic module parameters.
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `authority` | [string](#string) |  | authority is the address of the governance account. |
+| `params` | [Params](#logic.v1beta2.Params) |  | params defines the x/logic parameters to update. NOTE: All parameters must be supplied. |
+
+<a name="logic.v1beta2.MsgUpdateParamsResponse"></a>
+
+### MsgUpdateParamsResponse
+
+MsgUpdateParamsResponse defines the response structure for executing a
+MsgUpdateParams message.
 
  [//]: # (end messages)
 
@@ -425,7 +490,7 @@ QueryService defines the gRPC querier service.
 
  [//]: # (end HasExtensions)
 
-<a name="logic.v1beta.MsgService"></a>
+<a name="logic.v1beta2.MsgService"></a>
 
 ### MsgService
 
@@ -434,6 +499,7 @@ Do nothing for now as the service is without any side effects.
 
 | Method Name | Request Type | Response Type | Description | HTTP Verb | Endpoint |
 | ----------- | ------------ | ------------- | ------------| ------- | -------- |
+| `UpdateParams` | [MsgUpdateParams](#logic.v1beta2.MsgUpdateParams) | [MsgUpdateParamsResponse](#logic.v1beta2.MsgUpdateParamsResponse) | UpdateParams defined a governance operation for updating the x/logic module parameters. The authority is hard-coded to the Cosmos SDK x/gov module account | |
 
  [//]: # (end services)
 
