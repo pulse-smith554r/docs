@@ -4,21 +4,24 @@
 
 <a name="top"></a>
 
-## Function
+## Purpose
 
-The Minting Module plays a crucial role in the blockchain ecosystem, tasked with regulating the issuance of tokens to
-validators. This ensures the network's ongoing stability and viability. The module operates consistently, adjusting
-key parameters with each block to maintain a balanced token supply.
+This module is designed to calculate an inflation rewards each years based on static params. Each block rewards is
+the same over the year.
 
-## Calculation of Inflation
+### 🧮 Calculation
 
-The method for determining the inflation rate is outlined in the
-[OKP4 Whitepaper - Token Model](https://docs.okp4.network/whitepaper/token-model).
+The initial inflation is set to 15%, `annual_provisions` and `target_supply` will set at the beginning of the chain (on the first block).
+It's based on the initial total supply. For example, with a total supply of 200M token, annual_provisions will be configured to 30M and target_supply 230M.
 
-## Per-Block Token Generation
+At the end of the year (the last block of the year, to be more precise), due to rounding imprecision, if the distributed
+tokens for the last block of the year added with the actual tokens total supply is bigger than the `target_supply`,
+only the difference to reach the `target_supply` will be minted. Conversely, in some case, due to rounding also,
+the `target_supply` is not reached at the last block, but at the next block.
 
-Given the annual inflation rate, the Minting Module calculates the exact amount of tokens to be generated for each
-block, based on the total number of blocks in a year.
+The new inflation, `annual_provisions` and `target_supply` is recalculated at the next block after the block that
+reach the `target_supply`. To calculate the new inflation, get the current inflation multiplied by (`1 - annual_reduction_factor`),
+then the new `annual_provisions` and `target_supply` is deducted based on the current total supply (that is the old `target_supply`)
 
 ## Table of Contents
 
@@ -39,12 +42,6 @@ block, based on the total number of blocks in a year.
   
   - [Query](#mint.v1beta1.Query)
   
-- [mint/v1beta1/tx.proto](#mint/v1beta1/tx.proto)
-  - [MsgUpdateParams](#mint.v1beta1.MsgUpdateParams)
-  - [MsgUpdateParamsResponse](#mint.v1beta1.MsgUpdateParamsResponse)
-  
-  - [Msg](#mint.v1beta1.Msg)
-  
 - [Scalar Value Types](#scalar-value-types)
 
 <a name="mint/v1beta1/mint.proto"></a>
@@ -56,26 +53,35 @@ block, based on the total number of blocks in a year.
 
 ### Minter
 
-Minter holds the state of minting within the blockchain.
+Minter represents the minting state.
+
+At the beginning of the chain (first block) the mint module will recalculate the `annual_provisions` and
+`target_supply` based on the genesis total token supply and the inflation configured.
+By default inflation is set to 15%. If the genesis total token supply is 200M token, the `annual_provision` will be 30M
+and `target_supply` 230M.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `inflation` | [string](#string) |  | Current annual inflation rate. |
-| `annual_provisions` | [string](#string) |  | Current annual anticipated provisions. |
+| `inflation` | [string](#string) |  | current annual inflation rate |
+| `annual_provisions` | [string](#string) |  | current annual expected provisions |
+| `target_supply` | [string](#string) |  | target supply at end of period |
 
 <a name="mint.v1beta1.Params"></a>
 
 ### Params
 
-Params defines the parameters for the mint module.
+Params holds parameters for the mint module.
+
+Configure the annual reduction factor will update at the each end of year the new token distribution rate by reducing
+the actual inflation by the `annual_reduction_factor` configured.
+By default, `annual_reduction_factor` is 20%. For example, with an initial inflation of 15%, at the end of the year,
+new inflation will be 12%.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| `mint_denom` | [string](#string) |  | Denomination of the coin to be minted. |
-| `inflation_coef` | [string](#string) |  | Annual inflation coefficient, influencing the inflation rate based on the bonded ratio. Values range from 0 to 1, with higher values indicating higher inflation. |
-| `blocks_per_year` | [uint64](#uint64) |  | Estimated number of blocks per year. |
-| `inflation_max` | [string](#string) |  | Maximum annual inflation rate. |
-| `inflation_min` | [string](#string) |  | Minimum annual inflation rate. |
+| `mint_denom` | [string](#string) |  | type of coin to mint |
+| `annual_reduction_factor` | [string](#string) |  | annual reduction factor inflation rate change |
+| `blocks_per_year` | [uint64](#uint64) |  | expected blocks per year |
 
  [//]: # (end messages)
 
@@ -99,7 +105,7 @@ GenesisState defines the mint module's genesis state.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | `minter` | [Minter](#mint.v1beta1.Minter) |  | minter is a space for holding current inflation information. |
-| `params` | [Params](#mint.v1beta1.Params) |  | params defines all the parameters of the module. |
+| `params` | [Params](#mint.v1beta1.Params) |  | params defines all the paramaters of the module. |
 
  [//]: # (end messages)
 
@@ -182,55 +188,6 @@ Query provides defines the gRPC querier service.
 | `Params` | [QueryParamsRequest](#mint.v1beta1.QueryParamsRequest) | [QueryParamsResponse](#mint.v1beta1.QueryParamsResponse) | Params returns the total set of minting parameters. | GET|/cosmos/mint/v1beta1/params|
 | `Inflation` | [QueryInflationRequest](#mint.v1beta1.QueryInflationRequest) | [QueryInflationResponse](#mint.v1beta1.QueryInflationResponse) | Inflation returns the current minting inflation value. | GET|/cosmos/mint/v1beta1/inflation|
 | `AnnualProvisions` | [QueryAnnualProvisionsRequest](#mint.v1beta1.QueryAnnualProvisionsRequest) | [QueryAnnualProvisionsResponse](#mint.v1beta1.QueryAnnualProvisionsResponse) | AnnualProvisions current minting annual provisions value. | GET|/cosmos/mint/v1beta1/annual_provisions|
-
- [//]: # (end services)
-
-<a name="mint/v1beta1/tx.proto"></a>
-<p align="right"><a href="#top">Top</a></p>
-
-## mint/v1beta1/tx.proto
-
-<a name="mint.v1beta1.MsgUpdateParams"></a>
-
-### MsgUpdateParams
-
-MsgUpdateParams is the Msg/UpdateParams request type.
-
-Since: cosmos-sdk 0.47
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| `authority` | [string](#string) |  | authority is the address that controls the module (defaults to x/gov unless overwritten). |
-| `params` | [Params](#mint.v1beta1.Params) |  | params defines the x/mint parameters to update.
-
-NOTE: All parameters must be supplied. |
-
-<a name="mint.v1beta1.MsgUpdateParamsResponse"></a>
-
-### MsgUpdateParamsResponse
-
-MsgUpdateParamsResponse defines the response structure for executing a
-MsgUpdateParams message.
-
-Since: cosmos-sdk 0.47
-
- [//]: # (end messages)
-
- [//]: # (end enums)
-
- [//]: # (end HasExtensions)
-
-<a name="mint.v1beta1.Msg"></a>
-
-### Msg
-
-Msg defines the x/mint Msg service.
-
-| Method Name | Request Type | Response Type | Description | HTTP Verb | Endpoint |
-| ----------- | ------------ | ------------- | ------------| ------- | -------- |
-| `UpdateParams` | [MsgUpdateParams](#mint.v1beta1.MsgUpdateParams) | [MsgUpdateParamsResponse](#mint.v1beta1.MsgUpdateParamsResponse) | UpdateParams defines a governance operation for updating the x/mint module parameters. The authority is defaults to the x/gov module account.
-
-Since: cosmos-sdk 0.47 | |
 
  [//]: # (end services)
 
